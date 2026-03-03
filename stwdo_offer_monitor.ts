@@ -197,7 +197,11 @@ async function notifyNewOffers(newOffers: { id: string; title: string; url: stri
         console.error("Telegram selected but TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID is missing in env.");
         break;
       }
-      console.log(`Sending Telegram notification via proxy: ${PROXY_HOST}:${PROXY_PORT}...`);
+      if (USE_PROXY) {
+        console.log(`Sending Telegram notification via proxy: ${PROXY_HOST}:${PROXY_PORT}...`);
+      } else {
+        console.log(`Sending Telegram notification...`);
+      }
       try {
         await axios.post(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
           chat_id: TELEGRAM_CHAT_ID,
@@ -312,10 +316,8 @@ async function runPeriodicJob() {
 
   while (true) {
     try {
-      console.log(`[${new Date().toLocaleString()}] Periodic job: Calling ${PERIODIC_CALL_URL}${USE_PROXY ? " (via proxy)" : ""}`);
+      console.log(`[${new Date().toLocaleString()}] Periodic job: Calling ${PERIODIC_CALL_URL}`);
       await axios.get(PERIODIC_CALL_URL, {
-        httpsAgent: USE_PROXY ? httpsAgent : undefined,
-        proxy: false,
         timeout: 20_000,
       });
       console.log(`[${new Date().toLocaleString()}] Periodic job: Success ✅`);
@@ -330,6 +332,13 @@ async function runPeriodicJob() {
 async function main() {
   console.log("Starting STWDO offer monitor for:", MONITOR_URL);
   console.log(`Polling interval: ${POLL_INTERVAL_SECONDS}s`);
+
+  // Send a test notification on startup
+  await notifyNewOffers([{
+    id: "startup-test",
+    title: "STWDO Monitor Test-Benachrichtigung (Programmstart)",
+    url: MONITOR_URL
+  }]);
 
   // Start a minimal HTTP server for health checks (Koyeb/Render)
   const PORT = process.env.PORT || 7860;

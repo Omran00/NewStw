@@ -155,9 +155,9 @@ async function notifyNewOffers(newOffers: { id: string; title: string; url: stri
       }
       try {
         await axios.post(WEBHOOK_URL, { content: message });
-        console.log("Sent webhook notification");
-      } catch (err) {
-        console.error("Webhook notify error", err);
+        console.log("✅ Sent webhook notification");
+      } catch (err: any) {
+        console.error("❌ Webhook notify error", err.message || err);
       }
       break;
 
@@ -187,6 +187,8 @@ async function checkOnce() {
       console.log(new Date().toLocaleString(), "- Not modified (304). No changes.");
       return;
     }
+
+    console.log(new Date().toLocaleString(), `- Successfully fetched ${MONITOR_URL} (Status: ${res.status})`);
 
     const newMeta = { ...meta };
     if (res.headers["etag"]) newMeta.etag = res.headers["etag"];
@@ -227,18 +229,27 @@ async function runPeriodicJob() {
   if (!PERIODIC_CALL_URL) return;
   while (true) {
     try {
+      console.log(`[${new Date().toLocaleString()}] Periodic job: Calling ${PERIODIC_CALL_URL}`);
       await axios.get(PERIODIC_CALL_URL, {
-        httpsAgent: USE_PROXY ? httpsAgent : undefined,
-        proxy: false,
         timeout: 20_000,
       });
-    } catch (err: any) { }
+      console.log(`[${new Date().toLocaleString()}] Periodic job: Success ✅`);
+    } catch (err: any) {
+      console.error(`[${new Date().toLocaleString()}] Periodic job error:`, err.message || err);
+    }
     await sleep(PERIODIC_CALL_SECONDS * 1000);
   }
 }
 
 async function main() {
   console.log("Starting DOGEWO21 offer monitor for:", MONITOR_URL);
+
+  // Send a test notification on startup
+  await notifyNewOffers([{
+    id: "startup-test",
+    title: "DOGEWO21 Monitor Test-Benachrichtigung (Programmstart)",
+    url: MONITOR_URL
+  }]);
 
   const PORT = process.env.PORT || 7861;
   http.createServer((req, res) => {
